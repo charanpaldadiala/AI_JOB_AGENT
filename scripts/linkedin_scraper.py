@@ -1,5 +1,11 @@
+import sys
+import os
+
+# Add the parent directory to sys.path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 from playwright.sync_api import sync_playwright
-from config.settings import PROFILE
+from config.settings import PROFILE, Test_JOB_LIMIT
 import urllib.parse
 import time
 
@@ -52,7 +58,7 @@ def fetch_linkedin_jobs():
 
                 print(f"Found {len(cards)} cards")
 
-                for card in cards[:10]:
+                for card in cards[:Test_JOB_LIMIT]:
 
                     try:
 

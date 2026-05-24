@@ -5,15 +5,19 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from linkedin_scraper import fetch_linkedin_jobs
-from naukri_scraper import fetch_naukri_jobs
+from scripts.naukri_scraper import fetch_naukri_jobs
 from ats_optimizer import optimize_resume
 # from scripts.resume_modifier import modify_resume
 # from scripts.pdf_generator import generate_pdf
 # from scripts.resume_builder import generate_optimized_resume
 # from scripts.pdf_resume_generator import create_resume_pdf
-from config.settings import MASTER_RESUME_PATH, GENERATED_RESUME_PATH
+from config.settings import MASTER_RESUME_PATH, GENERATED_RESUME_PATH, BLOCKED_COMPANIES
 from scripts.apply_engine import open_easy_apply
 from scripts.docx_resume_builder import build_resume
+from scripts.application_tracker import track_application
+from scripts.application_tracker import (
+    track_application,already_applied)
+
 
 def run():
 
@@ -31,10 +35,47 @@ def run():
     # for job in all_jobs:
     for job in all_jobs[:2]:
 
+        company_name = job.get(
+            "company",
+            ""
+        ).lower().strip()
+
+        job_title = job.get(
+            "job_title",
+            ""
+        ).lower().strip()
+
+
+        # ====================================
+        # BLOCKED COMPANIES
+        # ====================================
+
+        if company_name in BLOCKED_COMPANIES:
+
+            print(f"\n🚫 Skipping Blocked Company: {company_name}")
+
+            continue
+
+
+        # ====================================
+        # DUPLICATE APPLICATION CHECK
+        # ====================================
+
+        if already_applied(
+            company_name,
+            job_title,
+            job.get("source", "")
+        ):
+
+            print(f"\n⚠️ Already Applied: {company_name}")
+
+            continue
+
         print("\n===================================")
 
         print(f"Job URL: {job.get('job_link', '')}")
         print(f"Job Title: {job.get('job_title', '')}")
+        print(f"Source: {job.get('source', '')}")
         print(f"Company: {job.get('company', '')}")
         print(f"Posted: {job.get('posted', '')}")
 
@@ -59,25 +100,40 @@ def run():
 
             print("\n🔥 HIGH MATCH - Generating Tailored Resume")
 
-            # open_easy_apply(job)
+            # Generate the tailored resume first, then call easy apply
+            pdf_file = build_resume(job)
 
-            # resume_data = generate_optimized_resume(job)
+            if not pdf_file:
+                print("\n❌ Failed to generate resume PDF")
+                continue
 
-            # if resume_data:
+            if job.get("source") == "LinkedIn":
+                open_easy_apply(
+                    job,
+                    pdf_file
+                )
 
-            #     company_name = job.get("company", "Unknown_Company")
+            track_application(
+                company=job.get("company", ""),
+                job_title=job.get("job_title", ""),
+                source=job.get("source", ""),
+                ats_score=ats_score,
+                resume_type="Tailored Resume",
+                status="READY"
+            )
 
-            #     safe_company = company_name.replace(" ", "_")
-
-            #     output_file = os.path.join(
-            #         GENERATED_RESUME_PATH,
-            #         f"{safe_company}_tailored_resume.pdf"
-            #     )
-
-            build_resume(job)
+            
 
         elif ats_score >= 75:
 
+            track_application(
+                company=job.get("company", ""),
+                job_title=job.get("job_title", ""),
+                source=job.get("source", ""),
+                ats_score=ats_score,
+                resume_type="Original Resume",
+                status="READY"
+            )
             print("\n✅ GOOD MATCH - Use Base Resume")
 
         else:

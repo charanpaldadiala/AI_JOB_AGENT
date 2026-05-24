@@ -1,4 +1,10 @@
+import sys
 import os
+
+# Add the parent directory to sys.path
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+
 import json
 
 from docx import Document
@@ -59,6 +65,13 @@ def generate_tailored_resume(job):
     Resume MUST stay within ONE PAGE.
     Keep skills concise and ATS-friendly.
 
+    SUMMARY RULES:
+    - NEVER use candidate name
+    - Start directly with professional profile
+    - Keep summary concise and recruiter-friendly
+    - Maximum 3 lines
+    - Focus on experience, automation, analytics, and AI skills
+
     Use this exact category structure:
     - Analytics & Programming
     - BI & Visualization
@@ -90,6 +103,7 @@ def generate_tailored_resume(job):
     RETURN ONLY VALID JSON:
 
     {{
+
         "summary": "",
 
         "analytics_skills": "SQL, MySQL, Python (Basics), Excel (Advanced)",
@@ -111,36 +125,43 @@ def generate_tailored_resume(job):
 
     """
 
-    raw_output = ask_ai(prompt)
+    MAX_RETRIES = 3
 
-    cleaned = raw_output.strip()
+    for attempt in range(MAX_RETRIES):
 
-    cleaned = cleaned.replace("```json", "")
-    cleaned = cleaned.replace("```", "")
+        try:
 
-    start = cleaned.find("{")
-    end = cleaned.rfind("}") + 1
+            print(f"\nAI Attempt {attempt + 1}")
 
-    json_text = cleaned[start:end]
+            raw_output = ask_ai(prompt)
 
-    try:
+            if not raw_output:
 
-        data = json.loads(json_text)
+                continue
 
-        return data
+            cleaned = raw_output.strip()
 
-    except Exception as e:
+            cleaned = cleaned.replace("```json", "")
+            cleaned = cleaned.replace("```", "")
 
-        print("\n❌ JSON Parsing Failed")
-        print("\nERROR:")
-        print(e)
+            start = cleaned.find("{")
+            end = cleaned.rfind("}") + 1
 
-        print("\nRAW OUTPUT:")
-        print(raw_output)
+            json_text = cleaned[start:end]
 
-        return None
+            data = json.loads(json_text)
 
-    return data
+            return data
+
+        except Exception as e:
+
+            print("\n❌ AI Parsing Failed")
+            print(e)
+
+            print("\nRetrying...\n")
+
+    return None
+
 
 def limit_skills(skill_text, max_skills=5):
 
@@ -315,3 +336,5 @@ def build_resume(job):
     convert(docx_file, pdf_file)
 
     print(f"\n✅ PDF Generated:\n{pdf_file}")
+
+    return pdf_file
